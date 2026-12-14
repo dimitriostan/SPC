@@ -113,7 +113,7 @@ nonisolated enum GDTCharacteristic: Int, CaseIterable, Identifiable, Hashable, S
         case .profileOfSurface:
             "A whole 3D surface against its true shape. Can also control size, location and orientation."
         case .angularity:
-            "The tilt of a surface or axis at a basic angle (other than 0° or 90°) to a datum."
+            "The tilt of a surface, centre plane or axis at a basic angle to a datum. Since Y14.5-2018 this includes an implied 0° or 90°."
         case .perpendicularity:
             "How square a surface or axis is to a datum (90°)."
         case .parallelism:
@@ -277,6 +277,23 @@ nonisolated enum MaterialModifier: String, CaseIterable, Identifiable, Hashable,
         case .lmc: "Ⓛ LMC"
         }
     }
+
+    /// On a datum feature reference, Y14.5-2018 calls these boundaries: RMB, MMB, LMB.
+    var datumShortName: String {
+        switch self {
+        case .rfs: "RMB"
+        case .mmc: "Ⓜ MMB"
+        case .lmc: "Ⓛ LMB"
+        }
+    }
+
+    var datumAbbreviation: String {
+        switch self {
+        case .rfs: "RMB"
+        case .mmc: "MMB"
+        case .lmc: "LMB"
+        }
+    }
 }
 
 /// Other modifiers shown in the glossary.
@@ -298,6 +315,13 @@ nonisolated struct ModifierInfo: Identifiable, Sendable {
         ModifierInfo(symbol: "CF", name: "Continuous Feature", meaning: "Interrupted features (e.g. a diameter split by a groove) are treated as one feature."),
         ModifierInfo(symbol: "ST", name: "Statistical Tolerance", meaning: "The tolerance is met statistically — links nicely to SPC and Cpk requirements."),
         ModifierInfo(symbol: "◯↔", name: "All Around", meaning: "Profile applies all around the outline shown in that view."),
+        ModifierInfo(symbol: "◎↔", name: "All Over", meaning: "Profile applies all over the 3D surface of the part (added in Y14.5-2018)."),
+        ModifierInfo(symbol: "A↔B", name: "Between", meaning: "The tolerance applies only to the extent between points A and B."),
+        ModifierInfo(symbol: "A→B", name: "From–To", meaning: "Like Between, but shows the direction the tolerance applies, from A to B (added in Y14.5-2018)."),
+        ModifierInfo(symbol: "Ⓘ", name: "Independency", meaning: "Rule #1 does not apply to that size — perfect form at MMC is not required. Form is uncontrolled unless a separate form tolerance is added."),
+        ModifierInfo(symbol: "△", name: "Dynamic Profile", meaning: "A refining profile tolerance that controls form only, not size — the zone can grow or shrink with the feature (added in Y14.5-2018)."),
+        ModifierInfo(symbol: "▷", name: "Datum Translation", meaning: "Placed after a datum in the frame: the datum simulator may move (translate) to fully engage the datum feature instead of being fixed at its basic location."),
+        ModifierInfo(symbol: "Ⓜ Ⓛ on datums", name: "MMB / LMB", meaning: "After a datum letter, Ⓜ means maximum material boundary (MMB) and Ⓛ least material boundary (LMB). With no modifier, the datum applies RMB (regardless of material boundary)."),
         ModifierInfo(symbol: "▭", name: "Basic Dimension", meaning: "A boxed dimension is theoretically exact. Its tolerance comes from the feature control frame."),
     ]
 }

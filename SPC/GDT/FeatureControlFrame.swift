@@ -41,7 +41,7 @@ nonisolated struct FeatureControlFrame: Hashable, Sendable {
             issues.append("\(c.name) can’t use \(material == .mmc ? "MMC" : "LMC") — \(materialReason(c)).")
         }
         if c.category == .runout, datums.contains(where: { $0.modifier != .rfs }) {
-            issues.append("Runout datums must be RFS — the part spins on the actual axis.")
+            issues.append("Runout datums can only apply RMB — the part spins on the actual axis.")
         }
         if Set(datums.map(\.letter)).count != datums.count {
             issues.append("Each datum letter can only be used once.")
@@ -106,7 +106,7 @@ nonisolated struct FeatureControlFrame: Hashable, Sendable {
 
         if c.category == .orientation || c.category == .location || c.category == .runout || (!datums.isEmpty && c.category == .profile) {
             if !datums.isEmpty {
-                let list = datums.map { $0.letter + ($0.modifier == .rfs ? "" : " at \($0.modifier == .mmc ? "MMC" : "LMC")") }
+                let list = datums.map { $0.letter + ($0.modifier == .rfs ? "" : " at \($0.modifier.datumAbbreviation)") }
                 text += " relative to datum\(datums.count > 1 ? "s" : "") \(list.formatted(.list(type: .and)))"
             }
             text += "."

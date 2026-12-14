@@ -92,7 +92,7 @@ struct FrameBuilderView: View {
                         .pickerStyle(.menu)
                         Spacer()
                         Picker("Modifier", selection: $datum.modifier) {
-                            ForEach(MaterialModifier.allCases) { m in Text(m == .rfs ? "RFS" : m.shortName).tag(m) }
+                            ForEach(MaterialModifier.allCases) { m in Text(m.datumShortName).tag(m) }
                         }
                         .pickerStyle(.menu)
                     }
@@ -364,7 +364,7 @@ struct ModifiersView: View {
 
             Section("Material Condition Rules") {
                 Text("Rule #1 (envelope): a feature of size may not go beyond its MMC perfect-form boundary unless noted otherwise.")
-                Text("Rule #2: all tolerances apply RFS by default; Ⓜ or Ⓛ must be shown to apply.")
+                Text("Rule #2: tolerances apply RFS and datum references apply RMB by default; Ⓜ or Ⓛ must be shown to apply MMC/LMC (or MMB/LMB on a datum).")
             }
             .font(.subheadline)
         }
