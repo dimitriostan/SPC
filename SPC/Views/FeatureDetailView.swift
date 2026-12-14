@@ -15,6 +15,7 @@ struct FeatureDetailView: View {
 
     @State private var isMeasuring = false
     @State private var isEditing = false
+    @State private var isImporting = false
     @State private var isConfirmingClear = false
     @State private var pdfURL: URL?
 
@@ -29,9 +30,19 @@ struct FeatureDetailView: View {
                     if !analysis.pendingReadings.isEmpty {
                         pendingCard(analysis)
                     }
+                    if feature.readings.isEmpty {
+                        Button("Import Readings from File or Clipboard", systemImage: "square.and.arrow.down") {
+                            isImporting = true
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                    }
                 } else {
                     chartCard(analysis)
                     capabilityCard(analysis)
+                    Card(title: "Normal Distribution", systemImage: "chart.bar.xaxis") {
+                        NormalDistributionView(analysis: analysis, unit: feature.unit)
+                    }
                     alertsCard(analysis)
                 }
 
@@ -68,6 +79,7 @@ struct FeatureDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Edit Feature", systemImage: "pencil") { isEditing = true }
+                    Button("Import Readings", systemImage: "square.and.arrow.down") { isImporting = true }
                     Toggle("Show Tolerance on Chart", systemImage: "ruler", isOn: $showsTolerance)
                     Divider()
                     Button("Delete All Readings", systemImage: "trash", role: .destructive) {
@@ -82,6 +94,9 @@ struct FeatureDetailView: View {
         }
         .sheet(isPresented: $isEditing) {
             FeatureEditorView(feature: feature)
+        }
+        .sheet(isPresented: $isImporting) {
+            ImportReadingsView(feature: feature)
         }
         .confirmationDialog("Delete all \(feature.readings.count) readings?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
             Button("Delete All Readings", role: .destructive) {

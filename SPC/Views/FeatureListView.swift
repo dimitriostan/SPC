@@ -7,7 +7,8 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// Home screen: every monitored feature with its live status.
+/// SPC section: every monitored feature with its live status. Lives in the main
+/// screen's NavigationStack so Back returns to the SPC / GD&T menu.
 struct FeatureListView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Feature.createdAt, order: .reverse) private var features: [Feature]
@@ -16,54 +17,52 @@ struct FeatureListView: View {
     @State private var featurePendingDelete: Feature?
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(features) { feature in
-                    NavigationLink(value: feature) {
-                        FeatureRow(feature: feature)
-                    }
-                    .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            featurePendingDelete = feature
-                        }
+        List {
+            ForEach(features) { feature in
+                NavigationLink(value: feature) {
+                    FeatureRow(feature: feature)
+                }
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        featurePendingDelete = feature
                     }
                 }
             }
-            .navigationTitle("SPC")
-            .navigationDestination(for: Feature.self) { feature in
-                FeatureDetailView(feature: feature)
+        }
+        .navigationTitle("SPC")
+        .navigationDestination(for: Feature.self) { feature in
+            FeatureDetailView(feature: feature)
+        }
+        .overlay {
+            if features.isEmpty {
+                emptyState
             }
-            .overlay {
-                if features.isEmpty {
-                    emptyState
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add Feature", systemImage: "plus") {
+                    isAddingFeature = true
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Feature", systemImage: "plus") {
-                        isAddingFeature = true
-                    }
+        }
+        .sheet(isPresented: $isAddingFeature) {
+            FeatureEditorView(feature: nil)
+        }
+        .confirmationDialog(
+            "Delete \(featurePendingDelete?.name ?? "feature")?",
+            isPresented: Binding(
+                get: { featurePendingDelete != nil },
+                set: { if !$0 { featurePendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Feature and Readings", role: .destructive) {
+                if let featurePendingDelete {
+                    withAnimation { modelContext.delete(featurePendingDelete) }
                 }
             }
-            .sheet(isPresented: $isAddingFeature) {
-                FeatureEditorView(feature: nil)
-            }
-            .confirmationDialog(
-                "Delete \(featurePendingDelete?.name ?? "feature")?",
-                isPresented: Binding(
-                    get: { featurePendingDelete != nil },
-                    set: { if !$0 { featurePendingDelete = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Delete Feature and Readings", role: .destructive) {
-                    if let featurePendingDelete {
-                        withAnimation { modelContext.delete(featurePendingDelete) }
-                    }
-                }
-            } message: {
-                Text("All of its readings will be deleted too. This can’t be undone.")
-            }
+        } message: {
+            Text("All of its readings will be deleted too. This can’t be undone.")
         }
     }
 
@@ -172,6 +171,6 @@ private struct Sparkline: View {
 }
 
 #Preview {
-    FeatureListView()
+    NavigationStack { FeatureListView() }
         .modelContainer(for: [Feature.self, Reading.self], inMemory: true)
 }
