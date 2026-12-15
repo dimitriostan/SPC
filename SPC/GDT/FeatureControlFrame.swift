@@ -77,9 +77,9 @@ nonisolated struct FeatureControlFrame: Hashable, Sendable {
         case .cylindricity:
             text = "The whole surface must lie between two coaxial cylinders \(tol) apart (radially)."
         case .profileOfLine:
-            text = "Every line element must lie within a \(tol) wide band around the true profile."
+            text = "Every line element must lie within a \(tol) wide band around the true profile"
         case .profileOfSurface:
-            text = "The surface must lie within a \(tol) wide band around its true profile."
+            text = "The surface must lie within a \(tol) wide band around its true profile"
         case .angularity:
             text = hasDiameter
                 ? "The axis must lie in a \(tol) cylinder at the basic angle"
@@ -104,7 +104,8 @@ nonisolated struct FeatureControlFrame: Hashable, Sendable {
             text = "Spinning on the datum axis, the whole surface may show at most \(toleranceText) total indicator movement"
         }
 
-        if c.category == .orientation || c.category == .location || c.category == .runout || (!datums.isEmpty && c.category == .profile) {
+        // Form sentences are complete; every other category may add datums and then closes the sentence.
+        if c.category != .form {
             if !datums.isEmpty {
                 let list = datums.map { $0.letter + ($0.modifier == .rfs ? "" : " at \($0.modifier.datumAbbreviation)") }
                 text += " relative to datum\(datums.count > 1 ? "s" : "") \(list.formatted(.list(type: .and)))"

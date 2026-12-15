@@ -7,12 +7,13 @@ import SwiftUI
 
 /// Tools available in the GD&T section.
 enum GDTTool: String, Hashable, CaseIterable, Identifiable {
-    case frameBuilder, positionCalculator, virtualCondition, modifiers
+    case frameScanner, frameBuilder, positionCalculator, virtualCondition, modifiers
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .frameScanner: "Explain a Frame"
         case .frameBuilder: "Frame Builder"
         case .positionCalculator: "True Position"
         case .virtualCondition: "Bonus & Virtual Condition"
@@ -22,6 +23,7 @@ enum GDTTool: String, Hashable, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .frameScanner: "Photo a frame — datums and controls explained"
         case .frameBuilder: "Build a feature control frame and check it’s legal"
         case .positionCalculator: "X/Y deviation → position, with bonus at MMC"
         case .virtualCondition: "Bonus, virtual and resultant condition"
@@ -31,6 +33,7 @@ enum GDTTool: String, Hashable, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .frameScanner: "camera.viewfinder"
         case .frameBuilder: "rectangle.split.3x1"
         case .positionCalculator: "scope"
         case .virtualCondition: "plus.forwardslash.minus"
@@ -74,6 +77,7 @@ struct GDTHomeView: View {
         }
         .navigationDestination(for: GDTTool.self) { tool in
             switch tool {
+            case .frameScanner: FrameScanView()
             case .frameBuilder: FrameBuilderView()
             case .positionCalculator: PositionCalculatorView()
             case .virtualCondition: VirtualConditionView()
