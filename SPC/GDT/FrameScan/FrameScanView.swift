@@ -294,36 +294,58 @@ struct FrameScanView: View {
             return
         }
 
-        let ocr = try? await CalloutRecognizer.readText(cgImage)
+        let diagnostics = FrameScanDiagnostics()
+        diagnostics.log("photo \(Int(image.size.width))x\(Int(image.size.height)) orientation \(image.imageOrientation.rawValue), prepared \(cgImage.width)x\(cgImage.height), model can read images: \(CalloutRecognizer.canReadImages)")
+
+        let ocr: OCRResult?
+        do {
+            ocr = try await CalloutRecognizer.readText(cgImage)
+        } catch {
+            ocr = nil
+            diagnostics.log("OCR failed: \(error)")
+        }
         let rows = ocr?.rowText ?? []
         let image = ocr?.image ?? cgImage
+        diagnostics.save(image, as: "image.png")
+        diagnostics.log("skew \(String(format: "%.2f", (ocr?.skewAngle ?? 0) * 180 / .pi))°, \(rows.count) OCR rows")
+        for box in ocr?.rowBoxes ?? [] {
+            diagnostics.log("  ocr \(box.index) \(box.rect.integral): \(rows[box.index])")
+        }
 
         // Find the frame's boxes and match the symbols by shape.
         phase = .reading("Finding the frame and its symbols…")
         let analysis = await FrameGeometry.analyze(image, rows: ocr?.rowBoxes ?? [], templates: SymbolClassifier.templates)
         symbolCells = analysis.cells
+        analysis.log.forEach { diagnostics.log("  geometry " + $0) }
+        diagnostics.log("frame rows \(analysis.frameRows), cells \(analysis.cells.count)")
+        for (index, cell) in analysis.cells.enumerated() { diagnostics.save(cell.crop, as: "cell\(index).png") }
 
         if #available(iOS 27.0, *), CalloutRecognizer.canReadImages {
             phase = .reading("Reading the frame with Apple Intelligence…")
             do {
                 var reading = try await CalloutRecognizer.interpret(image, ocrRows: rows)
+                diagnostics.log("model: composite \(reading.isComposite), rows " + reading.segments.map { "\($0.characteristic.name) \($0.tolerance) \($0.datums.map(\.label))" }.joined(separator: " | "))
                 // Trust the boxes found in the photo over the model's row count.
                 let rowsAgree = analysis.frameRows.isEmpty || analysis.frameRows.count == reading.segments.count
                 if !reading.segments.isEmpty, rowsAgree {
                     CalloutRecognizer.apply(analysis, to: &reading)
+                    diagnostics.log("result (model + shapes): " + reading.segments.map(\.characteristic.name).joined(separator: ", "))
                     callout = reading
                     phase = .done(.onDeviceModel)
                     return
                 }
+                diagnostics.log("model rows disagree with frame rows — using text reader")
             } catch {
-                // Fall through to the text reader.
+                diagnostics.log("model failed: \(error)")
             }
         }
 
         if let parsed = CalloutRecognizer.parse(rows: rows, frame: analysis) {
+            diagnostics.log("result (text\(analysis.cells.isEmpty ? "" : " + shapes")): " + parsed.segments.map { "\($0.characteristic.name) \($0.tolerance)" }.joined(separator: ", "))
             callout = parsed
             phase = .done(analysis.cells.isEmpty ? .textOnly : .shapeMatched)
         } else {
+            diagnostics.log("no frame parsed")
             phase = .failed("No feature control frame was found. Get closer so the frame fills the photo, keep it square-on and in focus.")
         }
     }

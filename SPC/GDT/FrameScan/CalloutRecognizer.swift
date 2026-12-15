@@ -49,6 +49,8 @@ nonisolated struct OCRLine: Sendable {
 nonisolated struct OCRResult: Sendable {
     let image: CGImage
     let rows: [[OCRLine]]
+    /// Tilt that was corrected before the final read, in radians.
+    var skewAngle: Double = 0
 
     var rowText: [String] { rows.map { $0.map(\.text).joined(separator: " ") } }
 
@@ -101,7 +103,7 @@ enum CalloutRecognizer {
         let angle = FrameGeometry.skewAngle(image, rows: first.rowBoxes)
         // Rising to the right means turn it clockwise, which is a negative angle in Core Graphics (y up).
         if abs(angle) > 0.003, let straight = rotate(image, by: -angle) {
-            return OCRResult(image: straight, rows: groupIntoRows(try await recognize(straight)))
+            return OCRResult(image: straight, rows: groupIntoRows(try await recognize(straight)), skewAngle: angle)
         }
         return first
     }

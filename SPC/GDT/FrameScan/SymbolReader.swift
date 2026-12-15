@@ -40,6 +40,8 @@ nonisolated struct FrameAnalysis: Sendable {
     /// OCR row indices that are boxed frame rows, top to bottom.
     let frameRows: [Int]
     let cells: [SymbolCell]
+    /// What the geometry step found or why it gave up, for diagnostics.
+    var log: [String] = []
 
     var isComposite: Bool { cells.contains { $0.isComposite } }
 
@@ -162,7 +164,10 @@ enum FrameGeometry {
 
     @concurrent
     nonisolated static func analyze(_ image: CGImage, rows: [RowBox], templates: [SymbolTemplate]) async -> FrameAnalysis {
-        guard let gray = GrayImage(image), !rows.isEmpty else { return FrameAnalysis(frameRows: [], cells: []) }
+        guard let gray = GrayImage(image), !rows.isEmpty else {
+            return FrameAnalysis(frameRows: [], cells: [], log: ["No text rows or gray conversion failed"])
+        }
+        var log: [String] = []
 
         // Only threshold the area around the text, padded generously for the symbol cell.
         let union = rows.map(\.rect).reduce(CGRect.null) { $0.union($1) }
@@ -171,15 +176,21 @@ enum FrameGeometry {
             .intersection(CGRect(x: 0, y: 0, width: gray.width, height: gray.height)).integral
         let mask = InkMask(gray, region: region)
         let offset = CGPoint(x: region.minX, y: region.minY)
+        let inkShare = Double(mask.bits.reduce(0) { $0 + ($1 ? 1 : 0) }) / Double(max(1, mask.bits.count))
+        log.append("image \(image.width)x\(image.height) region \(region) ink \(String(format: "%.3f", inkShare))")
 
         var found: [(row: Int, cell: Compartment)] = []
         for row in rows {
             let local = row.rect.offsetBy(dx: -offset.x, dy: -offset.y)
-            if let cell = compartment(in: mask, text: local) {
+            var note = ""
+            if let cell = compartment(in: mask, text: local, note: &note) {
                 found.append((row.index, cell))
+                log.append("row \(row.index) \(row.rect.integral): cell x\(cell.x0)-\(cell.x1) y\(cell.top)-\(cell.bottom) row y\(cell.rowTop)-\(cell.rowBottom) t\(cell.thickness)")
+            } else {
+                log.append("row \(row.index) \(row.rect.integral): no cell — \(note)")
             }
         }
-        guard !found.isEmpty else { return FrameAnalysis(frameRows: [], cells: []) }
+        guard !found.isEmpty else { return FrameAnalysis(frameRows: [], cells: [], log: log) }
 
         // Rows that sit inside another row's tall symbol compartment belong to a composite frame,
         // even if their own borders didn't close the compartment.
@@ -204,12 +215,18 @@ enum FrameGeometry {
             used.formUnion(members)
             let glyph = SymbolClassifier.glyph(in: mask, cell: cell)
             let match = glyph.map { SymbolClassifier.classify($0, templates: templates) }
+            if let match {
+                let top = match.scores.prefix(4).map { "\($0.0.name) \(String(format: "%.2f", $0.1))" }.joined(separator: ", ")
+                log.append("cell rows \(members) → \(top) (conf \(String(format: "%.2f", match.confidence)))")
+            } else {
+                log.append("cell rows \(members) → no glyph (empty after cleanup)")
+            }
             let crop = image.cropping(to: CGRect(x: cell.x0 + Int(offset.x), y: cell.top + Int(offset.y),
                                                  width: cell.x1 - cell.x0, height: cell.bottom - cell.top))
             cells.append(SymbolCell(crop: crop, characteristic: match?.best, confidence: match?.confidence ?? 0,
                                     runnerUp: match?.runnerUp, rowIndices: members.isEmpty ? [row] : members, glyph: glyph))
         }
-        return FrameAnalysis(frameRows: orderedRows, cells: cells)
+        return FrameAnalysis(frameRows: orderedRows, cells: cells, log: log)
     }
 
     /// Tilt of the frame in radians (positive = rising to the right), from the long frame lines.
@@ -250,11 +267,11 @@ enum FrameGeometry {
     }
 
     /// Finds the symbol compartment to the left of a text row, or nil if the row isn't boxed.
-    nonisolated private static func compartment(in mask: InkMask, text: CGRect) -> Compartment? {
+    nonisolated private static func compartment(in mask: InkMask, text: CGRect, note: inout String) -> Compartment? {
         let h = max(4, Int(text.height))
         let cy = Int(text.midY)
         let tx0 = max(0, Int(text.minX)), tx1 = min(mask.width - 1, Int(text.maxX))
-        guard tx1 - tx0 > 4 else { return nil }
+        guard tx1 - tx0 > 4 else { note = "text too narrow"; return nil }
 
         // Top and bottom borders: long horizontal lines above and below the text.
         func border(from y: Int, step: Int) -> Int? {
@@ -266,9 +283,14 @@ enum FrameGeometry {
             }
             return nil
         }
-        guard let top = border(from: cy, step: -1), let bottom = border(from: cy, step: 1) else { return nil }
+        guard let top = border(from: cy, step: -1), let bottom = border(from: cy, step: 1) else {
+            // Report the best coverage seen so thresholds can be tuned.
+            let best = (1 ... 3 * h).map { max(mask.rowCoverage(cy - $0, tx0, tx1), mask.rowCoverage(cy + $0, tx0, tx1)) }.max() ?? 0
+            note = "no top/bottom border (best coverage \(String(format: "%.2f", best)))"
+            return nil
+        }
         let rowHeight = bottom - top
-        guard rowHeight > h, rowHeight < 5 * h else { return nil }
+        guard rowHeight > h, rowHeight < 5 * h else { note = "row height \(rowHeight) vs text \(h)"; return nil }
 
         // Line thickness from the top border.
         var thickness = 1
@@ -295,17 +317,36 @@ enum FrameGeometry {
         // character ("1" for ⊥, "L" for ∠) and starts the text box inside the symbol compartment.
         let y0 = top + thickness + 1, y1 = bottom - thickness - 1
         let searchEnd = tx1
+        // A divider runs unbroken from the top border into the bottom border. Symbol strokes don't:
+        // the stem of ⊥ stops at its base line, leaving a gap above the bottom border.
+        func isDivider(_ x: Int) -> Bool {
+            guard mask.columnCoverage(x, y0, y1) > 0.95 else { return false }
+            var gap = 0
+            for y in top ... bottom {
+                if mask.ink(x, y) || mask.ink(x - 1, y) || mask.ink(x + 1, y) {
+                    gap = 0
+                } else {
+                    gap += 1
+                    if gap > max(2, thickness / 3) { return false }
+                }
+            }
+            return true
+        }
         var x = x0
         while x < searchEnd, mask.columnCoverage(x, y0, y1) > 0.95 { x += 1 }   // skip the left border itself
         var x1: Int?
         while x < searchEnd {
-            if mask.columnCoverage(x, y0, y1) > 0.95, x - x0 > Int(0.6 * Double(rowHeight)) {
+            if x - x0 > Int(0.6 * Double(rowHeight)), isDivider(x) {
                 x1 = x
                 break
             }
             x += 1
         }
-        guard let x1, x1 - x0 < 3 * rowHeight else { return nil }
+        guard let x1, x1 - x0 < 3 * rowHeight else {
+            let best = (x0 ..< max(x0 + 1, tx1)).map { mask.columnCoverage($0, y0, y1) }.max() ?? 0
+            note = "no symbol divider (x0 \(x0), text \(tx0)-\(tx1), top \(top) bottom \(bottom), divider \(x1.map(String.init) ?? "none"), best column \(String(format: "%.2f", best)))"
+            return nil
+        }
 
         // Height of the compartment: composite frames have no divider inside the symbol cell.
         let cx0 = x0 + thickness + 1, cx1 = x1 - 1
@@ -473,8 +514,18 @@ nonisolated struct Glyph: Sendable {
                     stack.append(ny * w + nx)
                 }
             }
+            // Frame-line remnants lie along the crop edge. A symbol may touch the edge and be wide
+            // (a parallelogram filling its box), but most of its ink is inside.
             let touchesEdge = minX == 0 || minY == 0 || maxX == w - 1 || maxY == h - 1
-            let isEdgeLine = touchesEdge && (maxX - minX > w * 8 / 10 || maxY - minY > h * 8 / 10)
+            let strip = max(3, min(w, h) / 8)
+            let inStrip = members.reduce(0) { count, p in
+                let px = p % w, py = p / w
+                return count + (px < strip || py < strip || px >= w - strip || py >= h - strip ? 1 : 0)
+            }
+            // A border remnant runs right across the crop, or lies wholly in the edge strip.
+            let crossesWidth = minX == 0 && maxX == w - 1 && maxY - minY < h / 4
+            let crossesHeight = minY == 0 && maxY == h - 1 && maxX - minX < w / 4
+            let isEdgeLine = crossesWidth || crossesHeight || (touchesEdge && inStrip == members.count)
             if !isEdgeLine, members.count >= minArea {
                 for m in members { keep[m] = true }
             }
@@ -579,8 +630,11 @@ enum SymbolClassifier {
 
     /// Glyph inside a found compartment, inset past its border lines.
     nonisolated static func glyph(in mask: InkMask, cell: FrameCompartment) -> Glyph? {
-        let inset = cell.thickness + 1 + (cell.x1 - cell.x0) / 20
-        return Glyph(mask: mask, rect: (cell.x0 + inset, cell.top + inset, cell.x1 - inset, cell.bottom - inset))
+        // Sideways the symbol has room; vertically it can sit close to the borders (the ⊥ base line),
+        // so only step past the border lines themselves.
+        let dx = cell.thickness + 1 + (cell.x1 - cell.x0) / 20
+        let dy = cell.thickness + 2
+        return Glyph(mask: mask, rect: (cell.x0 + dx, cell.top + dy, cell.x1 - dx, cell.bottom - dy))
     }
 
     nonisolated static func classify(_ glyph: Glyph, templates: [SymbolTemplate]) -> Match {
