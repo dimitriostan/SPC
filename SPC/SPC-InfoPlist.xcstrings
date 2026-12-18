@@ -1,0 +1,60 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "SPC"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SPC"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "SPC"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SPC"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "comment" : "Privacy - Camera Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Τραβήξτε μια φωτογραφία ενός πλαισίου ελέγχου στοιχείου, ώστε το SPC να σας το εξηγήσει. Οι φωτογραφίες επεξεργάζονται στη συσκευή σας."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Take a photo of a feature control frame so SPC can explain it. Photos are processed on your device."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.3"
+}

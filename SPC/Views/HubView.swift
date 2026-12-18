@@ -17,6 +17,8 @@ struct HubView: View {
 
     @Query private var features: [Feature]
     @State private var path = NavigationPath()
+    @State private var language = AppLanguage.selected
+    @State private var showsReopenNotice = false
 
     private var alertCount: Int {
         features.filter {
@@ -27,16 +29,24 @@ struct HubView: View {
         }.count
     }
 
+    /// "3 features · 1 needs attention" under the SPC card.
+    private var spcDetail: String {
+        guard !features.isEmpty else { return String(localized: "Start charting a feature") }
+        let count = String(localized: "\(features.count) features", comment: "Number of monitored features. Needs plural forms")
+        let state = alertCount > 0
+            ? String(localized: "\(alertCount) need attention", comment: "Number of features with an alert. Needs plural forms (‘1 needs attention’)")
+            : String(localized: "all in control", comment: "Shown after the feature count when no feature has an alert")
+        return "\(count) · \(state)"
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 18) {
                     ModuleCard(
                         title: "SPC",
-                        subtitle: "Control charts, capability, normal distribution and import",
-                        detail: features.isEmpty
-                            ? "Start charting a feature"
-                            : "\(features.count) feature\(features.count == 1 ? "" : "s")\(alertCount > 0 ? " · \(alertCount) need\(alertCount == 1 ? "s" : "") attention" : " · all in control")",
+                        subtitle: String(localized: "Control charts, capability, normal distribution and import"),
+                        detail: spcDetail,
                         detailColor: alertCount > 0 ? .orange : .green,
                         colors: [Color(red: 0.0, green: 0.45, blue: 0.5), Color(red: 0.0, green: 0.25, blue: 0.4)]
                     ) {
@@ -47,7 +57,7 @@ struct HubView: View {
 
                     ModuleCard(
                         title: "GD&T",
-                        subtitle: "All 14 symbols, tolerance zones, frame builder and calculators",
+                        subtitle: String(localized: "All 14 symbols, tolerance zones, frame builder and calculators"),
                         detail: "ASME Y14.5-2018",
                         detailColor: .white.opacity(0.8),
                         colors: [Color(red: 0.25, green: 0.2, blue: 0.55), Color(red: 0.1, green: 0.1, blue: 0.3)]
@@ -64,6 +74,25 @@ struct HubView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Intro", systemImage: "sparkles", action: onShowIntro)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Language", selection: $language) {
+                            ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).tag($0) }
+                        }
+                    } label: {
+                        Label("Language", systemImage: "globe")
+                    }
+                }
+            }
+            .onChange(of: language) { _, new in
+                new.save()
+                showsReopenNotice = new != .running
+            }
+            .alert("Reopen SPC", isPresented: $showsReopenNotice) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Close SPC and open it again to switch to \(language.nativeName).",
+                     comment: "Shown after choosing a language. The variable is the language name in its own language, e.g. ‘Ελληνικά’")
             }
             .navigationDestination(for: Module.self) { module in
                 switch module {
@@ -72,6 +101,45 @@ struct HubView: View {
                 }
             }
         }
+    }
+}
+
+/// Languages the app is translated into. The choice is stored the same way as the
+/// system's per-app language setting, so iOS applies it the next time the app launches.
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case english = "en"
+    case greek = "el"
+
+    var id: String { rawValue }
+
+    /// Always shown in its own language, so it can be found whatever the current one is.
+    var nativeName: String {
+        switch self {
+        case .english: "English"
+        case .greek: "Ελληνικά"
+        }
+    }
+
+    private static let defaultsKey = "AppleLanguages"
+
+    /// The language the app is running in right now.
+    static var running: AppLanguage {
+        AppLanguage(code: Bundle.main.preferredLocalizations.first)
+    }
+
+    /// The language chosen for the next launch (or the running one if nothing was chosen).
+    static var selected: AppLanguage {
+        AppLanguage(code: UserDefaults.standard.stringArray(forKey: defaultsKey)?.first)
+    }
+
+    /// Matches "el", "el-GR" and so on; anything else falls back to English.
+    private init(code: String?) {
+        let base = code?.split(separator: "-").first.map(String.init) ?? ""
+        self = AppLanguage(rawValue: base) ?? .english
+    }
+
+    func save() {
+        UserDefaults.standard.set([rawValue], forKey: Self.defaultsKey)
     }
 }
 

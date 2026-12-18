@@ -77,7 +77,7 @@ private struct ZoneDrawer {
         return p
     }
 
-    private func label(_ text: String, at point: CGPoint, color: Color = .secondary, anchor: UnitPoint = .center) {
+    private func label(_ text: LocalizedStringResource, at point: CGPoint, color: Color = .secondary, anchor: UnitPoint = .center) {
         context.draw(Text(text).font(.caption2.weight(.semibold)).foregroundStyle(color), at: point, anchor: anchor)
     }
 

@@ -71,7 +71,7 @@ struct FeatureDetailView: View {
         .toolbar {
             if let pdfURL {
                 ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: pdfURL, preview: SharePreview("\(feature.name) SPC Report", image: Image(systemName: "doc.richtext"))) {
+                    ShareLink(item: pdfURL, preview: SharePreview(String(localized: "\(feature.name) SPC Report", comment: "Title of the exported PDF. The variable is the feature name"), image: Image(systemName: "doc.richtext"))) {
                         Label("Export PDF", systemImage: "square.and.arrow.up")
                     }
                 }
@@ -134,10 +134,15 @@ struct FeatureDetailView: View {
                 .frame(height: 110)
 
             if analysis.hasProvisionalLimits {
-                Label(
-                    "Limits are provisional until you have \(SPCAnalysis.recommendedSamples) \(analysis.isUsingSubgroups ? "samples" : "readings") (\(analysis.points.count) so far).",
-                    systemImage: "info.circle"
-                )
+                Label {
+                    Text(analysis.isUsingSubgroups
+                        ? LocalizedStringResource("Limits are provisional until you have \(SPCAnalysis.recommendedSamples) samples (\(analysis.points.count) so far).",
+                                                  comment: "First variable: recommended number of samples. Second: samples collected so far")
+                        : LocalizedStringResource("Limits are provisional until you have \(SPCAnalysis.recommendedSamples) readings (\(analysis.points.count) so far).",
+                                                  comment: "First variable: recommended number of readings. Second: readings collected so far"))
+                } icon: {
+                    Image(systemName: "info.circle")
+                }
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
@@ -182,7 +187,7 @@ struct FeatureDetailView: View {
         }
     }
 
-    private func indexTile(_ title: String, _ value: Double?) -> some View {
+    private func indexTile(_ title: LocalizedStringResource, _ value: Double?) -> some View {
         StatTile(title: title, value: value.indexText, color: value.map { CapabilityGrade($0).color } ?? .secondary)
     }
 
@@ -194,8 +199,14 @@ struct FeatureDetailView: View {
                 ForEach(Array(flagged)) { point in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text("\(analysis.isUsingSubgroups ? "Sample" : "Part") \(point.id)")
-                                .font(.subheadline.weight(.semibold))
+                            Group {
+                                if analysis.isUsingSubgroups {
+                                    Text("Sample \(point.id)", comment: "Control chart point label. The variable is the sample number")
+                                } else {
+                                    Text("Part \(point.id)", comment: "Control chart point label. The variable is the part number")
+                                }
+                            }
+                            .font(.subheadline.weight(.semibold))
                             Spacer()
                             Text(point.date, format: .dateTime.day().month().hour().minute())
                                 .font(.caption)

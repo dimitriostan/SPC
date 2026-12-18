@@ -89,7 +89,7 @@ nonisolated enum LengthUnit: String, CaseIterable, Identifiable, Codable, Sendab
 
     var id: String { rawValue }
     var symbol: String { rawValue }
-    var name: String { self == .millimetres ? "Millimetres" : "Inches" }
+    var name: String { self == .millimetres ? String(localized: "Millimetres") : String(localized: "Inches") }
     /// Typical gauge resolution: 0.001 mm or 0.0001 in.
     var decimals: Int { self == .millimetres ? 3 : 4 }
 

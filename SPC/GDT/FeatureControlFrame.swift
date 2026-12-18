@@ -27,94 +27,103 @@ nonisolated struct FeatureControlFrame: Hashable, Sendable {
     var problems: [String] {
         var issues: [String] = []
         let c = characteristic
-        if tolerance <= 0 { issues.append("The tolerance must be greater than zero.") }
+        if tolerance <= 0 { issues.append(String(localized: "The tolerance must be greater than zero.")) }
         if c.datumUse == .never, !datums.isEmpty {
-            issues.append("\(c.name) is a form control — it can’t reference datums.")
+            issues.append(String(localized: "\(c.name) is a form control — it can’t reference datums.", comment: "The variable is a GD&T characteristic name, e.g. Flatness"))
         }
         if c.datumUse == .required, datums.isEmpty {
-            issues.append("\(c.name) needs at least one datum.")
+            issues.append(String(localized: "\(c.name) needs at least one datum.", comment: "The variable is a GD&T characteristic name, e.g. Parallelism"))
         }
         if hasDiameter, !c.allowsDiameter {
-            issues.append("\(c.name) can’t have a Ø zone.")
+            issues.append(String(localized: "\(c.name) can’t have a Ø zone.", comment: "The variable is a GD&T characteristic name, e.g. Flatness"))
         }
         if material != .rfs, !c.allowsMaterialModifier {
-            issues.append("\(c.name) can’t use \(material == .mmc ? "MMC" : "LMC") — \(materialReason(c)).")
+            issues.append(String(localized: "\(c.name) can’t use \(material == .mmc ? "MMC" : "LMC") — \(materialReason(c)).",
+                                 comment: "First variable: GD&T characteristic name. Second: MMC or LMC. Third: the reason, in lower case, e.g. ‘runout is always RFS’"))
         }
         if c.category == .runout, datums.contains(where: { $0.modifier != .rfs }) {
-            issues.append("Runout datums can only apply RMB — the part spins on the actual axis.")
+            issues.append(String(localized: "Runout datums can only apply RMB — the part spins on the actual axis."))
         }
         if Set(datums.map(\.letter)).count != datums.count {
-            issues.append("Each datum letter can only be used once.")
+            issues.append(String(localized: "Each datum letter can only be used once."))
         }
         if c.isRemovedIn2018 {
-            issues.append("\(c.name) was removed from ASME Y14.5-2018. Consider position, runout or profile.")
+            issues.append(String(localized: "\(c.name) was removed from ASME Y14.5-2018. Consider position, runout or profile.", comment: "The variable is a GD&T characteristic name, e.g. Concentricity"))
         }
         return issues
     }
 
     private func materialReason(_ c: GDTCharacteristic) -> String {
         switch c.category {
-        case .runout: "runout is always RFS"
-        case .profile: "profile zones don’t grow with size"
-        default: "it only applies to surfaces, not features of size"
+        case .runout: String(localized: "runout is always RFS", comment: "Reason inserted mid-sentence after ‘Circular Runout can’t use MMC — ’")
+        case .profile: String(localized: "profile zones don’t grow with size", comment: "Reason inserted mid-sentence after ‘Profile of a Surface can’t use MMC — ’")
+        default: String(localized: "it only applies to surfaces, not features of size", comment: "Reason inserted mid-sentence after ‘Circularity can’t use MMC — ’")
         }
     }
 
-    /// The frame read out in plain English.
+    /// The frame read out in plain language.
     var plainEnglish: String {
         let c = characteristic
         let tol = "\(hasDiameter ? "Ø" : "")\(toleranceText)"
-        var text: String
+        // Form sentences are complete. Every other category gives a clause that may be followed by its datums.
+        let clause: String
         switch c {
         case .straightness:
-            text = hasDiameter
-                ? "The axis must lie inside a cylinder of \(tol)."
-                : "Each line element of the surface must lie between two parallel lines \(tol) apart."
+            clause = hasDiameter
+                ? String(localized: "The axis must lie inside a cylinder of \(tol).")
+                : String(localized: "Each line element of the surface must lie between two parallel lines \(tol) apart.")
         case .flatness:
-            text = "The whole surface must lie between two parallel planes \(tol) apart."
+            clause = String(localized: "The whole surface must lie between two parallel planes \(tol) apart.")
         case .circularity:
-            text = "Every cross-section must lie between two concentric circles \(tol) apart (radially)."
+            clause = String(localized: "Every cross-section must lie between two concentric circles \(tol) apart (radially).")
         case .cylindricity:
-            text = "The whole surface must lie between two coaxial cylinders \(tol) apart (radially)."
+            clause = String(localized: "The whole surface must lie between two coaxial cylinders \(tol) apart (radially).")
         case .profileOfLine:
-            text = "Every line element must lie within a \(tol) wide band around the true profile"
+            clause = String(localized: "Every line element must lie within a \(tol) wide band around the true profile", comment: "Clause without a full stop; it may be followed by ‘relative to datums A, B and C’")
         case .profileOfSurface:
-            text = "The surface must lie within a \(tol) wide band around its true profile"
+            clause = String(localized: "The surface must lie within a \(tol) wide band around its true profile", comment: "Clause without a full stop; it may be followed by ‘relative to datums A, B and C’")
         case .angularity:
-            text = hasDiameter
-                ? "The axis must lie in a \(tol) cylinder at the basic angle"
-                : "The surface must lie between two planes \(tol) apart at the basic angle"
+            clause = hasDiameter
+                ? String(localized: "The axis must lie in a \(tol) cylinder at the basic angle", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
+                : String(localized: "The surface must lie between two planes \(tol) apart at the basic angle", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         case .perpendicularity:
-            text = hasDiameter
-                ? "The axis must lie in a \(tol) cylinder at 90°"
-                : "The surface must lie between two planes \(tol) apart at 90°"
+            clause = hasDiameter
+                ? String(localized: "The axis must lie in a \(tol) cylinder at 90°", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
+                : String(localized: "The surface must lie between two planes \(tol) apart at 90°", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         case .parallelism:
-            text = hasDiameter
-                ? "The axis must lie in a \(tol) cylinder parallel"
-                : "The surface must lie between two planes \(tol) apart, parallel"
+            clause = hasDiameter
+                ? String(localized: "The axis must lie in a \(tol) cylinder parallel", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
+                : String(localized: "The surface must lie between two planes \(tol) apart, parallel", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         case .position:
-            text = "The \(hasDiameter ? "axis" : "centre plane") must lie in a \(tol) \(hasDiameter ? "cylinder" : "wide zone") at its true position"
+            clause = hasDiameter
+                ? String(localized: "The axis must lie in a \(tol) cylinder at its true position", comment: "Clause without a full stop; it may be followed by ‘relative to datums A, B and C’")
+                : String(localized: "The centre plane must lie in a \(tol) wide zone at its true position", comment: "Clause without a full stop; it may be followed by ‘relative to datums A, B and C’")
         case .concentricity:
-            text = "All median points must lie in a \(tol) cylinder about the datum axis"
+            clause = String(localized: "All median points must lie in a \(tol) cylinder about the datum axis", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         case .symmetry:
-            text = "All median points must lie between two planes \(tol) apart, centred on the datum plane"
+            clause = String(localized: "All median points must lie between two planes \(tol) apart, centred on the datum plane", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         case .circularRunout:
-            text = "Spinning on the datum axis, each circular element may show at most \(toleranceText) total indicator movement"
+            clause = String(localized: "Spinning on the datum axis, each circular element may show at most \(toleranceText) total indicator movement", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         case .totalRunout:
-            text = "Spinning on the datum axis, the whole surface may show at most \(toleranceText) total indicator movement"
+            clause = String(localized: "Spinning on the datum axis, the whole surface may show at most \(toleranceText) total indicator movement", comment: "Clause without a full stop; it is followed by ‘relative to datum A’")
         }
 
-        // Form sentences are complete; every other category may add datums and then closes the sentence.
+        var text = clause
         if c.category != .form {
-            if !datums.isEmpty {
-                let list = datums.map { $0.letter + ($0.modifier == .rfs ? "" : " at \($0.modifier.datumAbbreviation)") }
-                text += " relative to datum\(datums.count > 1 ? "s" : "") \(list.formatted(.list(type: .and)))"
+            let list = datums.map { datum in
+                datum.modifier == .rfs
+                    ? datum.letter
+                    : String(localized: "\(datum.letter) at \(datum.modifier.datumAbbreviation)", comment: "A datum letter and its material boundary, e.g. ‘B at MMB’")
+            }.formatted(.list(type: .and))
+            switch datums.count {
+            case 0: text = String(localized: "\(clause).", comment: "Closes a sentence. The variable is the sentence without its full stop")
+            case 1: text = String(localized: "\(clause) relative to datum \(list).", comment: "First variable: a requirement clause. Second: one datum, e.g. ‘A’")
+            default: text = String(localized: "\(clause) relative to datums \(list).", comment: "First variable: a requirement clause. Second: a list of datums, e.g. ‘A, B and C’")
             }
-            text += "."
         }
         switch material {
-        case .mmc: text += " The zone applies at MMC — as the feature departs from MMC, the difference is added as bonus tolerance."
-        case .lmc: text += " The zone applies at LMC — bonus grows as the feature moves towards MMC."
+        case .mmc: text += " " + String(localized: "The zone applies at MMC — as the feature departs from MMC, the difference is added as bonus tolerance.")
+        case .lmc: text += " " + String(localized: "The zone applies at LMC — bonus grows as the feature moves towards MMC.")
         case .rfs: break
         }
         return text

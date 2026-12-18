@@ -16,6 +16,13 @@ struct NormalDistributionView: View {
         case within = "Short-term"
         case overall = "Overall"
         var id: String { rawValue }
+
+        var name: LocalizedStringResource {
+            switch self {
+            case .within: LocalizedStringResource("Short-term", comment: "Which standard deviation to use: within-sample (short-term)")
+            case .overall: LocalizedStringResource("Overall", comment: "Which standard deviation to use: of all readings (long-term)")
+            }
+        }
     }
 
     @State private var sigmaSource = SigmaSource.overall
@@ -47,7 +54,7 @@ struct NormalDistributionView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             Picker("Sigma", selection: $sigmaSource) {
-                ForEach(SigmaSource.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(SigmaSource.allCases) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
 

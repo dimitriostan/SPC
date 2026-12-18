@@ -8,21 +8,22 @@ import SwiftUI
 extension ProcessStatus {
     var title: String {
         switch self {
-        case .noData: "No Readings Yet"
-        case .outOfTolerance: "Out of Tolerance"
-        case .outOfControl: "Out of Control"
-        case .drifting: "Drifting"
-        case .inControl: "In Control"
+        case .noData: String(localized: "No Readings Yet", comment: "Process status heading")
+        case .outOfTolerance: String(localized: "Out of Tolerance", comment: "Process status heading")
+        case .outOfControl: String(localized: "Out of Control", comment: "Process status heading")
+        case .drifting: String(localized: "Drifting", comment: "Process status: the size is trending towards a limit")
+        case .inControl: String(localized: "In Control", comment: "Process status heading")
         }
     }
 
+    /// Fits in a small status pill.
     var shortTitle: String {
         switch self {
-        case .noData: "New"
-        case .outOfTolerance: "Out of Tol"
-        case .outOfControl: "Alert"
-        case .drifting: "Drifting"
-        case .inControl: "In Control"
+        case .noData: String(localized: "New", comment: "Short status for a feature with no readings, shown in a small pill")
+        case .outOfTolerance: String(localized: "Out of Tol", comment: "Short form of ‘Out of tolerance’, shown in a small pill")
+        case .outOfControl: String(localized: "Alert", comment: "Short status for an out-of-control process, shown in a small pill")
+        case .drifting: String(localized: "Drifting", comment: "Process status: the size is trending towards a limit")
+        case .inControl: String(localized: "In Control", comment: "Process status heading")
         }
     }
 
@@ -49,18 +50,25 @@ extension ProcessStatus {
     func message(unit: LengthUnit) -> String {
         switch self {
         case .noData:
-            "Tap Measure to enter the first reading."
+            String(localized: "Tap Measure to enter the first reading.")
         case .outOfTolerance:
-            "The last reading is outside the drawing tolerance. Quarantine the part and correct the process."
+            String(localized: "The last reading is outside the drawing tolerance. Quarantine the part and correct the process.")
         case .outOfControl(let rule):
-            "\(rule.title). \(rule.advice)"
+            String(localized: "\(rule.title). \(rule.advice)", comment: "First variable: name of the broken control chart rule. Second: advice sentence")
         case .drifting(let forecast):
-            "Heading for the \(forecast.towardsUpper ? "upper" : "lower") limit at "
-                + "\(unit.format(abs(forecast.slopePerPart))) \(unit.symbol) per part — "
-                + "about \(forecast.partsToLimit) part\(forecast.partsToLimit == 1 ? "" : "s") left."
+            driftMessage(forecast, rate: "\(unit.format(abs(forecast.slopePerPart))) \(unit.symbol)")
         case .inControl:
-            "The process is stable. Keep measuring at the usual frequency."
+            String(localized: "The process is stable. Keep measuring at the usual frequency.")
         }
+    }
+
+    private func driftMessage(_ forecast: DriftForecast, rate: String) -> String {
+        let parts = forecast.partsToLimit
+        return forecast.towardsUpper
+            ? String(localized: "Heading for the upper limit at \(rate) per part — about \(parts) parts left.",
+                     comment: "First variable: size change per part, e.g. ‘0.002 mm’. Second: number of parts. Needs plural forms")
+            : String(localized: "Heading for the lower limit at \(rate) per part — about \(parts) parts left.",
+                     comment: "First variable: size change per part, e.g. ‘0.002 mm’. Second: number of parts. Needs plural forms")
     }
 }
 
@@ -94,14 +102,28 @@ struct StatusPill: View {
 
 /// Content card. Liquid Glass is kept for controls; content sits on a plain surface.
 struct Card<Content: View>: View {
-    var title: String?
-    var systemImage: String?
-    @ViewBuilder var content: Content
+    private let title: Text?
+    private let systemImage: String?
+    private let content: Content
+
+    /// A card with a localized title (literals are extracted to the String Catalog).
+    init(title: LocalizedStringResource? = nil, systemImage: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title.map { Text($0) }
+        self.systemImage = systemImage
+        self.content = content()
+    }
+
+    /// A card whose title is already localized text, e.g. built at runtime.
+    init(verbatimTitle: String, systemImage: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = Text(verbatim: verbatimTitle)
+        self.systemImage = systemImage
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
-                Label(title, systemImage: systemImage ?? "circle")
+                Label { title } icon: { Image(systemName: systemImage ?? "circle") }
                     .labelStyle(.titleAndIcon)
                     .font(.headline)
             }
@@ -115,7 +137,7 @@ struct Card<Content: View>: View {
 
 /// Label above a big number, used in stat rows.
 struct StatTile: View {
-    let title: String
+    let title: LocalizedStringResource
     let value: String
     var color: Color = .primary
 

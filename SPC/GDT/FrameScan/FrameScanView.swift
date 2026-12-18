@@ -210,13 +210,25 @@ struct FrameScanView: View {
             }
 
             ForEach(callout.explanation) { section in
-                Card(title: section.title, systemImage: section.systemImage) {
-                    ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
-                        Text(line.trimmingCharacters(in: .whitespaces))
-                            .font(.subheadline)
-                            .foregroundStyle(line.hasPrefix("    ") ? .secondary : .primary)
-                            .padding(.leading, line.hasPrefix("    ") ? 16 : 0)
-                            .fixedSize(horizontal: false, vertical: true)
+                Card(verbatimTitle: section.title, systemImage: section.systemImage) {
+                    // Stacked frames get one wide animation of every zone together, above the text.
+                    if let visual = section.visual, visual.isWide {
+                        ExplanationAnimation(visual: visual)
+                    }
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line.trimmingCharacters(in: .whitespaces))
+                                    .font(.subheadline)
+                                    .foregroundStyle(line.hasPrefix("    ") ? .secondary : .primary)
+                                    .padding(.leading, line.hasPrefix("    ") ? 16 : 0)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if let visual = section.visual, !visual.isWide {
+                            ExplanationAnimation(visual: visual)
+                        }
                     }
                 }
             }
@@ -278,7 +290,7 @@ struct FrameScanView: View {
     private func loadPicked(_ item: PhotosPickerItem) async {
         defer { pickerItem = nil }
         guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
-            phase = .failed("That photo couldn’t be loaded.")
+            phase = .failed(String(localized: "That photo couldn’t be loaded."))
             return
         }
         await read(image)
@@ -288,9 +300,9 @@ struct FrameScanView: View {
         photo = image
         callout = nil
         symbolCells = []
-        phase = .reading("Reading text…")
+        phase = .reading(String(localized: "Reading text…", comment: "Progress message while reading a photo"))
         guard let cgImage = CalloutRecognizer.prepare(image) else {
-            phase = .failed("That photo couldn’t be processed.")
+            phase = .failed(String(localized: "That photo couldn’t be processed."))
             return
         }
 
@@ -313,7 +325,7 @@ struct FrameScanView: View {
         }
 
         // Find the frame's boxes and match the symbols by shape.
-        phase = .reading("Finding the frame and its symbols…")
+        phase = .reading(String(localized: "Finding the frame and its symbols…", comment: "Progress message while reading a photo"))
         let analysis = await FrameGeometry.analyze(image, rows: ocr?.rowBoxes ?? [], templates: SymbolClassifier.templates)
         symbolCells = analysis.cells
         analysis.log.forEach { diagnostics.log("  geometry " + $0) }
@@ -321,7 +333,7 @@ struct FrameScanView: View {
         for (index, cell) in analysis.cells.enumerated() { diagnostics.save(cell.crop, as: "cell\(index).png") }
 
         if #available(iOS 27.0, *), CalloutRecognizer.canReadImages {
-            phase = .reading("Reading the frame with Apple Intelligence…")
+            phase = .reading(String(localized: "Reading the frame with Apple Intelligence…", comment: "Progress message while reading a photo"))
             do {
                 var reading = try await CalloutRecognizer.interpret(image, ocrRows: rows)
                 diagnostics.log("model: composite \(reading.isComposite), rows " + reading.segments.map { "\($0.characteristic.name) \($0.tolerance) \($0.datums.map(\.label))" }.joined(separator: " | "))
@@ -346,7 +358,7 @@ struct FrameScanView: View {
             phase = .done(analysis.cells.isEmpty ? .textOnly : .shapeMatched)
         } else {
             diagnostics.log("no frame parsed")
-            phase = .failed("No feature control frame was found. Get closer so the frame fills the photo, keep it square-on and in focus.")
+            phase = .failed(String(localized: "No feature control frame was found. Get closer so the frame fills the photo, keep it square-on and in focus."))
         }
     }
 }

@@ -27,7 +27,7 @@ struct FeatureEditorView: View {
 
     private var toleranceProblem: String? {
         guard let upper, let lower else { return nil }
-        return upper > lower ? nil : "The upper tolerance must be above the lower tolerance."
+        return upper > lower ? nil : String(localized: "The upper tolerance must be above the lower tolerance.")
     }
 
     private var canSave: Bool {
@@ -97,13 +97,15 @@ struct FeatureEditorView: View {
         }
     }
 
-    private func numberRow(_ title: String, text: Binding<String>, placeholder: String) -> some View {
-        LabeledContent(title) {
+    private func numberRow(_ title: LocalizedStringResource, text: Binding<String>, placeholder: String) -> some View {
+        LabeledContent {
             TextField(placeholder, text: text)
                 // Needs a minus key, which the decimal pad doesn't have.
                 .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
+        } label: {
+            Text(title)
         }
     }
 

@@ -111,8 +111,11 @@ struct ControlChart: View {
     }
 
     private var accessibilitySummary: String {
-        guard let last = analysis.points.last else { return "No readings" }
-        return "\(analysis.points.count) samples, latest \(unit.format(last.value)) \(unit.symbol), \(analysis.violationCount) alerts"
+        guard let last = analysis.points.last else { return String(localized: "No readings") }
+        let samples = String(localized: "\(analysis.points.count) samples", comment: "Number of points on a control chart. Needs plural forms")
+        let alerts = String(localized: "\(analysis.violationCount) alerts", comment: "Number of control chart alerts. Needs plural forms")
+        let latest = String(localized: "latest \(unit.format(last.value)) \(unit.symbol)", comment: "VoiceOver: the most recent value, e.g. ‘latest 12.004 mm’")
+        return [samples, latest, alerts].formatted(.list(type: .and, width: .narrow))
     }
 }
 
@@ -177,8 +180,14 @@ private struct PointCallout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("\(isSubgroup ? "Sample" : "Part") \(point.id)")
-                .font(.caption.weight(.semibold))
+            Group {
+                if isSubgroup {
+                    Text("Sample \(point.id)", comment: "Control chart point label. The variable is the sample number")
+                } else {
+                    Text("Part \(point.id)", comment: "Control chart point label. The variable is the part number")
+                }
+            }
+            .font(.caption.weight(.semibold))
             Text("\(unit.format(point.value)) \(unit.symbol)")
                 .font(.callout.weight(.bold))
                 .monospacedDigit()

@@ -36,22 +36,22 @@ nonisolated enum SPCRule: Int, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .beyondLimits: "Outside control limits"
-        case .twoOfThreeBeyond2Sigma: "2 of 3 near a limit"
-        case .fourOfFiveBeyond1Sigma: "4 of 5 off centre"
-        case .eightOnOneSide: "8 in a row on one side"
-        case .sixTrending: "6 in a row trending"
+        case .beyondLimits: String(localized: "Outside control limits")
+        case .twoOfThreeBeyond2Sigma: String(localized: "2 of 3 near a limit")
+        case .fourOfFiveBeyond1Sigma: String(localized: "4 of 5 off centre")
+        case .eightOnOneSide: String(localized: "8 in a row on one side")
+        case .sixTrending: String(localized: "6 in a row trending")
         }
     }
 
     /// What it usually means on a machine.
     var advice: String {
         switch self {
-        case .beyondLimits: "Something changed suddenly — check the tool, offsets, chips or the gauge."
-        case .twoOfThreeBeyond2Sigma: "The process is moving towards a limit. Watch the next parts closely."
-        case .fourOfFiveBeyond1Sigma: "A small shift has happened. Consider a small offset adjustment."
-        case .eightOnOneSide: "The process has shifted off centre. Adjust the offset back to nominal."
-        case .sixTrending: "Steady drift — typical of tool wear or warm-up. Plan an offset or tool change."
+        case .beyondLimits: String(localized: "Something changed suddenly — check the tool, offsets, chips or the gauge.")
+        case .twoOfThreeBeyond2Sigma: String(localized: "The process is moving towards a limit. Watch the next parts closely.")
+        case .fourOfFiveBeyond1Sigma: String(localized: "A small shift has happened. Consider a small offset adjustment.")
+        case .eightOnOneSide: String(localized: "The process has shifted off centre. Adjust the offset back to nominal.")
+        case .sixTrending: String(localized: "Steady drift — typical of tool wear or warm-up. Plan an offset or tool change.")
         }
     }
 }

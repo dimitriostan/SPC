@@ -27,7 +27,7 @@ struct CalloutView: View {
         .font(.system(size: rowHeight * 0.5, weight: .medium, design: .rounded))
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(callout.explanation.first?.lines.first ?? "Feature control frame")
+        .accessibilityLabel(callout.explanation.first?.lines.first ?? String(localized: "Feature control frame"))
     }
 
     @ViewBuilder
@@ -122,8 +122,13 @@ struct CalloutEditorView: View {
                 }
 
                 Section {
-                    Stepper("Count: \(callout.featureCount == 1 ? "none" : "\(callout.featureCount)X")",
-                            value: $callout.featureCount, in: 1 ... 99)
+                    Stepper(value: $callout.featureCount, in: 1 ... 99) {
+                        if callout.featureCount == 1 {
+                            Text("Count: none", comment: "Stepper label when the frame applies to a single feature (no 4X count)")
+                        } else {
+                            Text("Count: \(callout.featureCount)X", comment: "Stepper label, e.g. ‘Count: 4X’ for four features")
+                        }
+                    }
                     LabeledContent("Size") {
                         TextField("e.g. Ø6.2-6.4", text: $callout.sizeText)
                             .multilineTextAlignment(.trailing)

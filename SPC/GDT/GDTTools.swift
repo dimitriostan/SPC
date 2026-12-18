@@ -197,12 +197,14 @@ struct PositionCalculatorView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func field(_ title: String, _ text: Binding<String>) -> some View {
-        LabeledContent(title) {
+    private func field(_ title: LocalizedStringResource, _ text: Binding<String>) -> some View {
+        LabeledContent {
             TextField("0.000", text: text)
                 .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
+        } label: {
+            Text(title)
         }
     }
 
@@ -329,12 +331,14 @@ struct VirtualConditionView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func field(_ title: String, _ text: Binding<String>) -> some View {
-        LabeledContent(title) {
+    private func field(_ title: LocalizedStringResource, _ text: Binding<String>) -> some View {
+        LabeledContent {
             TextField("0.000", text: text)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
+        } label: {
+            Text(title)
         }
     }
 

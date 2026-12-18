@@ -21,9 +21,9 @@ nonisolated enum RecognitionSource: Sendable {
 
     var label: String {
         switch self {
-        case .onDeviceModel: "Read on device with Apple Intelligence and symbol shape matching"
-        case .shapeMatched: "Read on device: text recognition and symbol shape matching"
-        case .textOnly: "Read text only — symbols need checking"
+        case .onDeviceModel: String(localized: "Read on device with Apple Intelligence and symbol shape matching")
+        case .shapeMatched: String(localized: "Read on device: text recognition and symbol shape matching")
+        case .textOnly: String(localized: "Read text only — symbols need checking")
         }
     }
 
@@ -286,10 +286,10 @@ nonisolated struct CalloutReading {
         var notes: [String] = []
         let segments = rows.enumerated().map { index, row -> CalloutSegment in
             if row.symbol.characteristic == nil {
-                notes.append("Couldn’t identify the symbol in row \(index + 1) — set it in Edit.")
+                notes.append(CalloutRecognizer.unidentifiedSymbolNote(row: index + 1))
             }
             let tolerance = Double(row.tolerance.filter { "0123456789.".contains($0) }) ?? 0
-            if tolerance == 0 { notes.append("Couldn’t read the tolerance in row \(index + 1).") }
+            if tolerance == 0 { notes.append(String(localized: "Couldn’t read the tolerance in row \(index + 1).", comment: "The variable is a frame row number")) }
             return CalloutSegment(
                 characteristic: row.symbol.characteristic ?? .position,
                 tolerance: tolerance,
@@ -354,10 +354,22 @@ extension CalloutRecognizer {
         if let frame, frame.frameRows.count == segments.count {
             apply(frame, to: &callout)
         } else {
-            callout.readingNotes = ["Text only: the geometric symbol\(segments.count > 1 ? "s" : "") couldn’t be read — check each row in Edit."]
-            if segments.count > 1 { callout.readingNotes.append("Check whether the frame is composite (one shared symbol) or separate frames.") }
+            callout.readingNotes = [textOnlyNote(rowCount: segments.count)]
+            if segments.count > 1 { callout.readingNotes.append(String(localized: "Check whether the frame is composite (one shared symbol) or separate frames.")) }
         }
         return callout
+    }
+
+    /// Note shown when a row's symbol couldn't be identified. Built in one place so `apply` can remove it again.
+    nonisolated static func unidentifiedSymbolNote(row: Int) -> String {
+        String(localized: "Couldn’t identify the symbol in row \(row) — set it in Edit.", comment: "The variable is a frame row number")
+    }
+
+    /// Note shown when only text could be read. Built in one place so `apply` can remove it again.
+    nonisolated static func textOnlyNote(rowCount: Int) -> String {
+        rowCount > 1
+            ? String(localized: "Text only: the geometric symbols couldn’t be read — check each row in Edit.")
+            : String(localized: "Text only: the geometric symbol couldn’t be read — check each row in Edit.")
     }
 
     /// Puts the shape-matched symbols and the composite layout onto a reading.
@@ -365,15 +377,19 @@ extension CalloutRecognizer {
     nonisolated static func apply(_ frame: FrameAnalysis, to callout: inout Callout) {
         guard !frame.cells.isEmpty, frame.frameRows.count == callout.segments.count else { return }
         callout.isComposite = frame.isComposite && callout.segments.count > 1
-        callout.readingNotes.removeAll { $0.hasPrefix("Couldn’t identify the symbol") || $0.hasPrefix("Text only") }
+        // The symbol notes are superseded by shape matching. Compare whole notes, since they're localized.
+        let superseded = Set(callout.segments.indices.map { unidentifiedSymbolNote(row: $0 + 1) }
+                             + [textOnlyNote(rowCount: 1), textOnlyNote(rowCount: 2)])
+        callout.readingNotes.removeAll { superseded.contains($0) }
         for (position, row) in frame.frameRows.enumerated() {
             guard let cell = frame.cell(forRow: row), let characteristic = cell.characteristic else {
-                callout.readingNotes.append("Couldn’t find the symbol box in row \(position + 1) — set the symbol in Edit.")
+                callout.readingNotes.append(String(localized: "Couldn’t find the symbol box in row \(position + 1) — set the symbol in Edit.", comment: "The variable is a frame row number"))
                 continue
             }
             callout.segments[position].characteristic = characteristic
             if cell.confidence < 0.12, let runnerUp = cell.runnerUp {
-                callout.readingNotes.append("Row \(position + 1) symbol looks like \(characteristic.name), but could be \(runnerUp.name) — check it.")
+                callout.readingNotes.append(String(localized: "Row \(position + 1) symbol looks like \(characteristic.name), but could be \(runnerUp.name) — check it.",
+                                                   comment: "First variable: frame row number. Second and third: GD&T characteristic names"))
             }
         }
     }

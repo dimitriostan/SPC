@@ -127,7 +127,12 @@ struct MeasureSheet: View {
         if let value {
             let inTolerance = isInTolerance(value)
             Label {
-                Text("\(unit.format(value - feature.nominal, signed: true)) from nominal · \(inTolerance ? "In tolerance" : "OUT OF TOLERANCE")")
+                let deviation = unit.format(value - feature.nominal, signed: true)
+                if inTolerance {
+                    Text("\(deviation) from nominal · In tolerance", comment: "The variable is the signed deviation from nominal, e.g. ‘+0.004’")
+                } else {
+                    Text("\(deviation) from nominal · OUT OF TOLERANCE", comment: "The variable is the signed deviation from nominal, e.g. ‘+0.004’. Upper case for emphasis")
+                }
             } icon: {
                 Image(systemName: inTolerance ? "checkmark.circle.fill" : "xmark.octagon.fill")
             }

@@ -49,7 +49,8 @@ struct FeatureListView: View {
             FeatureEditorView(feature: nil)
         }
         .confirmationDialog(
-            "Delete \(featurePendingDelete?.name ?? "feature")?",
+            Text(featurePendingDelete.map { String(localized: "Delete \($0.name)?", comment: "Confirmation title. The variable is a feature name") }
+                 ?? String(localized: "Delete feature?")),
             isPresented: Binding(
                 get: { featurePendingDelete != nil },
                 set: { if !$0 { featurePendingDelete = nil } }

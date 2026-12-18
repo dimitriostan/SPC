@@ -54,7 +54,7 @@ nonisolated struct ImportedTable: Sendable {
 
             let numbers = cells.map { number($0, separator: separator) }
             if Double(numbers.compactMap { $0 }.count) >= Double(filled.count) * 0.8 {
-                let name = index < header.count && !header[index].isEmpty ? header[index] : "Column \(index + 1)"
+                let name = index < header.count && !header[index].isEmpty ? header[index] : String(localized: "Column \(index + 1)", comment: "Name for an unnamed column in an imported file")
                 columns.append(Column(id: index, name: name, values: numbers.compactMap { $0 }))
                 continue
             }
@@ -127,7 +127,7 @@ struct ImportReadingsView: View {
                         Label("Choose CSV or Text File", systemImage: "doc.badge.plus")
                     }
                     PasteButton(payloadType: String.self) { strings in
-                        load(strings.joined(separator: "\n"), from: "Clipboard")
+                        load(strings.joined(separator: "\n"), from: String(localized: "Clipboard"))
                     }
                     .buttonBorderShape(.capsule)
                 } header: {
@@ -201,7 +201,9 @@ struct ImportReadingsView: View {
             if let min = column.values.min(), let max = column.values.max() {
                 LabeledContent("Range", value: "\(feature.unit.format(min)) – \(feature.unit.format(max))")
             }
-            LabeledContent("Times", value: table.dates == nil ? "Spaced 1 min apart, in file order" : "From the file")
+            LabeledContent("Times", value: table.dates == nil
+                           ? String(localized: "Spaced 1 min apart, in file order", comment: "How reading times are set when the file has no dates")
+                           : String(localized: "From the file", comment: "Reading times are taken from the imported file"))
             if outside > column.values.count / 2 {
                 Label("Most values are outside \(feature.toleranceText) — check the column and units.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
@@ -220,7 +222,7 @@ struct ImportReadingsView: View {
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url),
               let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            errorMessage = "Couldn’t read that file."
+            errorMessage = String(localized: "Couldn’t read that file.")
             return
         }
         load(text, from: url.lastPathComponent)
@@ -232,7 +234,7 @@ struct ImportReadingsView: View {
             sourceName = source
             if parsed.numericColumns.isEmpty {
                 table = nil
-                errorMessage = "No numbers found in \(source)."
+                errorMessage = String(localized: "No numbers found in \(source).", comment: "The variable is a file name or ‘Clipboard’")
             } else {
                 table = parsed
                 // Prefer columns that vary (skips a constant "Nominal" column in CMM
